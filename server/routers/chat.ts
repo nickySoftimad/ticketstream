@@ -1,4 +1,4 @@
-import { publicProcedure, router } from "../_core/trpc";
+import { agentProcedure, router } from "../_core/trpc";
 import { connectMongo } from "../mongo";
 import { ChatSession } from "../models";
 import { z } from "zod";
@@ -6,7 +6,7 @@ import { TRPCError } from "@trpc/server";
 
 export const chatRouter = router({
   /** List all chat sessions */
-  list: publicProcedure
+  list: agentProcedure
     .input(
       z.object({
         status: z.enum(["active", "waiting", "closed", "all"]).optional(),
@@ -23,7 +23,7 @@ export const chatRouter = router({
     }),
 
   /** Get a single chat session with messages */
-  getById: publicProcedure
+  getById: agentProcedure
     .input(z.object({ sessionId: z.string() }))
     .query(async ({ input }) => {
       await connectMongo();
@@ -33,7 +33,7 @@ export const chatRouter = router({
     }),
 
   /** Send a message in a chat session */
-  sendMessage: publicProcedure
+  sendMessage: agentProcedure
     .input(
       z.object({
         sessionId: z.string(),
@@ -56,7 +56,7 @@ export const chatRouter = router({
     }),
 
   /** Close a chat session */
-  close: publicProcedure
+  close: agentProcedure
     .input(z.object({ sessionId: z.string() }))
     .mutation(async ({ input }) => {
       await connectMongo();
@@ -70,7 +70,7 @@ export const chatRouter = router({
     }),
 
   /** Seed demo chat sessions */
-  seed: publicProcedure.mutation(async () => {
+  seed: agentProcedure.mutation(async () => {
     await connectMongo();
     const count = await ChatSession.countDocuments();
     if (count > 0) return { seeded: false };

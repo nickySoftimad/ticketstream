@@ -60,6 +60,13 @@ L'application comprend deux interfaces distinctes partageant la même base de do
 - Email de confirmation à la soumission d'un ticket (template HTML responsive)
 - Email de notification quand un agent répond (avec lien direct vers le ticket)
 
+### Notifications Push Navigateur (Web Push API)
+
+- Bouton d'activation dans le header agent (icône cloche)
+- Notifications envoyées aux agents lors d'un nouveau ticket, d'une réponse client, ou d'un nouveau message de chat
+- Fonctionne hors ligne / onglet fermé grâce au service worker (`client/public/sw.js`)
+- Nécessite une paire de clés VAPID (`npx web-push generate-vapid-keys`) — sans clés, les envois sont simulés (log console)
+
 ---
 
 ## Architecture
@@ -98,12 +105,12 @@ ticketstream/
 │   │   ├── tickets.ts              # CRUD tickets + envoi emails agent
 │   │   ├── knowledge.ts            # CRUD articles de la base de connaissances
 │   │   ├── chat.ts                 # Sessions de chat en direct
-│   │   ├── ai.ts                   # Suggestions LLM (invokeLLM + cache)
+│   │   ├── ai.ts                   # Suggestions LLM (Gemini + cache)
 │   │   ├── portal.ts               # Procédures publiques portail client
-│   │   └── customerAuth.ts         # Auth client (register/login/logout/me)
-│   └── _core/                      # Infrastructure Manus (OAuth, tRPC, LLM)
+│   │   ├── customerAuth.ts         # Auth client (register/login/logout/me)
+│   │   └── push.ts                 # Notifications Web Push (subscribe/unsubscribe)
+│   └── _core/                      # Infra serveur (tRPC, LLM Gemini, Vite dev server)
 │
-├── drizzle/                        # Schéma MySQL pour l\'auth Manus OAuth
 ├── shared/                         # Types et constantes partagés
 ├── .env.example                    # Template des variables d\'environnement
 └── todo.md                         # Suivi des fonctionnalités implémentées
@@ -118,9 +125,8 @@ ticketstream/
 | Backend | Node.js + Express | 22 / 4 |
 | API | tRPC (end-to-end typesafe) | 11 |
 | Temps réel | Socket.io | 4 |
-| Base de données principale | MongoDB Atlas (Mongoose) | 8 |
-| Base de données auth | MySQL/TiDB (Drizzle ORM) | — |
-| IA / LLM | Manus Built-in LLM (`invokeLLM`) | — |
+| Base de données | MongoDB Atlas (Mongoose) | 8 |
+| IA / LLM | Google Gemini (API gratuite) | 2.0 Flash |
 | Email | Resend | 4 |
 | Tests | Vitest | 2 |
 | Routing frontend | Wouter | 3 |
@@ -149,7 +155,7 @@ cd ticketstream
 pnpm install
 ```
 
-### 3. Configurer les variables d\"environnement
+### 3. Configurer les variables d'environnement
 
 ```bash
 cp .env.example .env
@@ -166,23 +172,20 @@ JWT_SECRET=$(openssl rand -base64 32)
 
 # Email transactionnel (optionnel — simulé si absent)
 RESEND_API_KEY=re_xxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+# IA (optionnel — suggestions génériques si absent)
+GEMINI_API_KEY=votre-cle-gemini
 ```
 
 Consultez `.env.example` pour la description complète de chaque variable.
 
-### 4. Initialiser la base de données MySQL (auth Manus OAuth)
-
-```bash
-pnpm db:push
-```
-
-### 5. Lancer en développement
+### 4. Lancer en développement
 
 ```bash
 pnpm dev
 ```
 
-L\"application est accessible sur [http://localhost:3000](http://localhost:3000).
+L'application est accessible sur [http://localhost:3000](http://localhost:3000).
 
 ---
 
@@ -193,8 +196,7 @@ L\"application est accessible sur [http://localhost:3000](http://localhost:3000)
 | `pnpm dev` | Serveur de développement avec hot-reload (Vite + tsx watch) |
 | `pnpm build` | Build de production (client Vite + serveur esbuild) |
 | `pnpm start` | Démarrer le serveur de production (`dist/index.js`) |
-| `pnpm test` | Lancer les 17 tests Vitest |
-| `pnpm db:push` | Générer et appliquer les migrations Drizzle (MySQL) |
+| `pnpm test` | Lancer les tests Vitest |
 | `pnpm check` | Vérification TypeScript sans émission |
 | `pnpm format` | Formatage Prettier sur tout le projet |
 
@@ -206,7 +208,7 @@ L\"application est accessible sur [http://localhost:3000](http://localhost:3000)
 2. Créez un cluster gratuit **M0 Sandbox** (512 MB, gratuit à vie)
 3. Dans **Database Access** → créez un utilisateur avec mot de passe
 4. Dans **Network Access** → autorisez `0.0.0.0/0` (toutes les IPs)
-5. Dans **Connect** → **Drivers** → copiez l\"URI de connexion
+5. Dans **Connect** → **Drivers** → copiez l'URI de connexion
 6. Remplacez `<password>` par votre mot de passe et ajoutez `/ticketstream` comme nom de base de données
 
 ```
@@ -221,19 +223,21 @@ mongodb+srv://ticketstream-admin:MON_MOT_DE_PASSE@cluster0.xxxxx.mongodb.net/tic
 2. Générez une clé API dans **API Keys**
 3. Ajoutez `RESEND_API_KEY=re_xxxx` dans votre `.env`
 
-> **Note :** Sans clé Resend configurée, les emails sont simulés (log console uniquement). L\"application fonctionne normalement dans tous les autres aspects.
+> **Note :** Sans clé Resend configurée, les emails sont simulés (log console uniquement). L'application fonctionne normalement dans tous les autres aspects.
 
 ---
 
 ## Fonctionnalité IA
 
-Le panneau de suggestions IA est accessible dans la vue détaillée d\"un ticket via le bouton **"Suggestions IA"**. Le système :
+Le panneau de suggestions IA est accessible dans la vue détaillée d'un ticket via le bouton **"Suggestions IA"**. Le système :
 
 1. Analyse le sujet, la description et la priorité du ticket
-2. Appelle le LLM intégré Manus via `invokeLLM` avec un prompt structuré
+2. Appelle l'API Google Gemini (gratuite — [ai.google.dev](https://ai.google.dev)) avec un prompt structuré
 3. Retourne 3 suggestions de réponses avec score de confiance, catégorie et temps estimé
 4. Met en cache les résultats 10 minutes pour éviter les appels LLM répétés
 5. Persiste le feedback agent (pouce haut/bas) en base MongoDB
+
+> **Note :** Sans `GEMINI_API_KEY` configurée, le système retombe automatiquement sur 3 suggestions génériques prédéfinies.
 
 ---
 
@@ -254,6 +258,14 @@ Le panneau de suggestions IA est accessible dans la vue détaillée d\"un ticket
 
 ## API tRPC — Procédures disponibles
 
+> **Note :** Toutes les procédures marquées **(agent)** requièrent une session agent valide (cookie `ts_agent`) — voir `agentAuth` ci-dessous.
+
+### AgentAuth (agent)
+- `agentAuth.register` — Créer un compte agent (inscription libre actuellement)
+- `agentAuth.login` — Connexion + cookie JWT
+- `agentAuth.logout` — Déconnexion
+- `agentAuth.me` — Profil de l'agent connecté
+
 ### Tickets (agent)
 - `tickets.list` — Liste avec filtres (statut, priorité, recherche)
 - `tickets.getById` — Détail d'un ticket avec messages
@@ -267,8 +279,13 @@ Le panneau de suggestions IA est accessible dans la vue détaillée d\"un ticket
 - `knowledge.create` / `update` / `delete` — CRUD complet
 
 ### AI (agent)
-- `ai.getSuggestions` — Générer 3 suggestions de réponse via LLM
-- `ai.submitFeedback` — Enregistrer le feedback sur une suggestion
+- `ai.generateSuggestions` — Générer 3 suggestions de réponse via Gemini
+- `ai.recordFeedback` — Enregistrer le feedback sur une suggestion
+- `ai.getSuggestions` — Récupérer les suggestions déjà générées pour un ticket
+
+### Push (agent)
+- `push.publicKey` — Récupérer la clé publique VAPID
+- `push.subscribe` / `push.unsubscribe` — Gérer l'abonnement aux notifications navigateur
 
 ### Portal (client public)
 - `portal.submitTicket` — Soumettre un ticket + email de confirmation
@@ -293,37 +310,32 @@ Le panneau de suggestions IA est accessible dans la vue détaillée d\"un ticket
 pnpm test
 ```
 
-La suite de tests couvre 17 cas répartis sur 4 fichiers :
+La suite de tests couvre les routers métier, répartie sur 3 fichiers :
 
-| Fichier | Tests | Couverture |
-|---|---|---|
-| `server/ticketstream.test.ts` | 8 | Tickets router, Knowledge router, AI router |
-| `server/portal.test.ts` | 7 | Portal router (submit, track, reply, chat) |
-| `server/auth.logout.test.ts` | 1 | Auth logout (cookie clearing) |
-| `server/mongo.test.ts` | 1 | Connexion MongoDB Atlas live |
+| Fichier | Couverture |
+|---|---|
+| `server/ticketstream.test.ts` | Tickets router, Knowledge router, AI router |
+| `server/portal.test.ts` | Portal router (submit, track, reply, chat) |
+| `server/mongo.test.ts` | Connexion MongoDB Atlas live (nécessite `MONGODB_URI`) |
 
 ---
 
 ## Déploiement
 
-Ce projet est hébergé sur la plateforme **Manus** avec déploiement Autoscale (serverless). Pour déployer depuis l\"interface Manus :
-
-1. Créez un checkpoint via l\"interface
-2. Cliquez sur le bouton **Publish** dans le Management UI
-
-Pour un hébergement externe (Railway, Render, Fly.io, etc.) :
+Application standalone, déployable sur n'importe quel hébergeur Node.js (Railway, Render, Fly.io, VPS...) :
 
 ```bash
 # Build de production
 pnpm build
 
-# Variables d\"environnement requises en production
+# Variables d'environnement requises en production
 # Voir .env.example pour la liste complète
 NODE_ENV=production
 PORT=3000
 MONGODB_URI=...
 JWT_SECRET=...
-DATABASE_URL=...
+
+pnpm start
 ```
 
 ---
@@ -344,10 +356,4 @@ DATABASE_URL=...
 
 ## Licence
 
-MIT — Libre d\"utilisation, modification et distribution.
-
----
-
-<p align="center">
-  Construit avec ❤️ sur <a href="https://manus.im">Manus</a>
-</p>
+MIT — Libre d'utilisation, modification et distribution.

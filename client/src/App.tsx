@@ -15,6 +15,7 @@ import PortalKnowledge from "./pages/portal/PortalKnowledge";
 import ChatWidget from "./components/ChatWidget";
 import PortalAuth from "./pages/portal/PortalAuth";
 import { CustomerAuthProvider } from "./contexts/CustomerAuthContext";
+import { AgentAuthProvider } from "./contexts/AgentAuthContext";
 
 /** Show the chat widget only on portal pages */
 function PortalChatWidget() {
@@ -52,13 +53,15 @@ function App() {
   return (
     <ErrorBoundary>
       <ThemeProvider defaultTheme="light">
-        <CustomerAuthProvider>
-          <TooltipProvider>
-            <Toaster />
-            <Router />
-            <PortalChatWidget />
-          </TooltipProvider>
-        </CustomerAuthProvider>
+        <AgentAuthProvider>
+          <CustomerAuthProvider>
+            <TooltipProvider>
+              <Toaster />
+              <Router />
+              <PortalChatWidget />
+            </TooltipProvider>
+          </CustomerAuthProvider>
+        </AgentAuthProvider>
       </ThemeProvider>
     </ErrorBoundary>
   );

@@ -124,6 +124,35 @@ const CustomerAccountSchema = new Schema(
 );
 
 /* ─────────────────────────────────────────────
+   AGENT ACCOUNT (support team login)
+───────────────────────────────────────────── */
+const AgentAccountSchema = new Schema(
+  {
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    passwordHash: { type: String, required: true },
+    name: { type: String, required: true },
+    role: { type: String, enum: ["agent", "admin"], default: "agent" },
+    lastLoginAt: { type: Date },
+  },
+  { timestamps: true }
+);
+
+/* ─────────────────────────────────────────────
+   PUSH SUBSCRIPTION (Web Push API)
+───────────────────────────────────────────── */
+const PushSubscriptionSchema = new Schema(
+  {
+    endpoint: { type: String, required: true, unique: true },
+    keys: {
+      p256dh: { type: String, required: true },
+      auth: { type: String, required: true },
+    },
+    role: { type: String, enum: ["agent", "customer"], default: "agent" },
+  },
+  { timestamps: true }
+);
+
+/* ─────────────────────────────────────────────
    EXPORTS — guard against model recompilation
 ───────────────────────────────────────────── */
 export const Ticket =
@@ -144,3 +173,11 @@ export const ChatSession =
 export const CustomerAccount =
   (models["CustomerAccount"] as mongoose.Model<any>) ||
   model("CustomerAccount", CustomerAccountSchema);
+
+export const PushSubscription =
+  (models["PushSubscription"] as mongoose.Model<any>) ||
+  model("PushSubscription", PushSubscriptionSchema);
+
+export const AgentAccount =
+  (models["AgentAccount"] as mongoose.Model<any>) ||
+  model("AgentAccount", AgentAccountSchema);

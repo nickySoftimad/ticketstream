@@ -1,4 +1,4 @@
-import { publicProcedure, router } from "../_core/trpc";
+import { agentProcedure, router } from "../_core/trpc";
 import { connectMongo } from "../mongo";
 import { KnowledgeArticle } from "../models";
 import { z } from "zod";
@@ -6,7 +6,7 @@ import { TRPCError } from "@trpc/server";
 
 export const knowledgeRouter = router({
   /** List articles with optional category/search filter */
-  list: publicProcedure
+  list: agentProcedure
     .input(
       z.object({
         category: z.string().optional(),
@@ -28,7 +28,7 @@ export const knowledgeRouter = router({
     }),
 
   /** Get single article and increment view count */
-  getById: publicProcedure
+  getById: agentProcedure
     .input(z.object({ articleId: z.string() }))
     .query(async ({ input }) => {
       await connectMongo();
@@ -42,7 +42,7 @@ export const knowledgeRouter = router({
     }),
 
   /** Seed demo articles */
-  seed: publicProcedure.mutation(async () => {
+  seed: agentProcedure.mutation(async () => {
     await connectMongo();
     const count = await KnowledgeArticle.countDocuments();
     if (count > 0) return { seeded: false };

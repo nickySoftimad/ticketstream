@@ -1,28 +1,20 @@
 import type { CreateExpressContextOptions } from "@trpc/server/adapters/express";
-import type { User } from "../../drizzle/schema";
-import { sdk } from "./sdk";
+import { AGENT_COOKIE_NAME, verifyAgentToken, type AgentSession } from "../routers/agentAuth";
 
 export type TrpcContext = {
   req: CreateExpressContextOptions["req"];
   res: CreateExpressContextOptions["res"];
-  user: User | null;
+  agent: AgentSession | null;
 };
 
 export async function createContext(
   opts: CreateExpressContextOptions
 ): Promise<TrpcContext> {
-  let user: User | null = null;
-
-  try {
-    user = await sdk.authenticateRequest(opts.req);
-  } catch (error) {
-    // Authentication is optional for public procedures.
-    user = null;
-  }
+  const agent = verifyAgentToken(opts.req.cookies?.[AGENT_COOKIE_NAME]);
 
   return {
     req: opts.req,
     res: opts.res,
-    user,
+    agent,
   };
 }

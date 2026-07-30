@@ -86,7 +86,6 @@ import type { TrpcContext } from "./_core/context";
 
 function makeCtx(): TrpcContext {
   return {
-    user: null,
     req: { protocol: "https", headers: {} } as TrpcContext["req"],
     res: { clearCookie: vi.fn() } as unknown as TrpcContext["res"],
   };

@@ -8,13 +8,18 @@ import {
   Settings,
   LogOut,
   Bell,
+  BellOff,
   Search,
   ChevronLeft,
   Zap,
   ExternalLink,
+  Loader2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { trpc } from "@/lib/trpc";
+import { useAgentAuth } from "@/contexts/AgentAuthContext";
+import { usePushNotifications } from "@/hooks/usePushNotifications";
+import AgentAuth from "@/pages/AgentAuth";
 
 const navItems = [
   { icon: LayoutDashboard, label: "Tableau de bord", path: "/" },
@@ -24,6 +29,36 @@ const navItems = [
 ];
 
 export default function TicketStreamLayout({ children }: { children: React.ReactNode }) {
+  const { agent, isLoading, isAuthenticated, logout } = useAgentAuth();
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-slate-50">
+        <Loader2 className="w-6 h-6 animate-spin text-sky-500" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <AgentAuth />;
+  }
+
+  return (
+    <TicketStreamLayoutContent agentName={agent?.name} onLogout={logout}>
+      {children}
+    </TicketStreamLayoutContent>
+  );
+}
+
+function TicketStreamLayoutContent({
+  children,
+  agentName,
+  onLogout,
+}: {
+  children: React.ReactNode;
+  agentName?: string;
+  onLogout: () => void;
+}) {
   const [location, setLocation] = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -34,6 +69,8 @@ export default function TicketStreamLayout({ children }: { children: React.React
     { refetchInterval: 15_000 } // Poll every 15s for new waiting chats
   );
   const unreadChats = chatSessions?.length ?? 0;
+  const { supported, subscribed, loading: pushLoading, subscribe, unsubscribe } =
+    usePushNotifications("agent");
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">
@@ -104,6 +141,7 @@ export default function TicketStreamLayout({ children }: { children: React.React
             {!collapsed && <span>Paramètres</span>}
           </button>
           <button
+            onClick={onLogout}
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-500 hover:bg-slate-50 hover:text-red-600 transition-colors"
             title={collapsed ? "Déconnexion" : undefined}
           >
@@ -130,14 +168,24 @@ export default function TicketStreamLayout({ children }: { children: React.React
             </div>
           </div>
           <div className="flex items-center gap-2 ml-auto">
-            <button className="relative p-2 rounded-lg hover:bg-slate-100 text-slate-500 transition-colors">
-              <Bell className="w-5 h-5" />
-              {metrics?.critical ? (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-orange-500" />
-              ) : null}
-            </button>
-            <div className="w-8 h-8 rounded-full bg-sky-100 flex items-center justify-center text-sky-600 font-semibold text-sm">
-              A
+            {supported && (
+              <button
+                onClick={() => (subscribed ? unsubscribe() : subscribe())}
+                disabled={pushLoading}
+                title={subscribed ? "Désactiver les notifications push" : "Activer les notifications push"}
+                className="relative p-2 rounded-lg hover:bg-slate-100 text-slate-500 transition-colors disabled:opacity-50"
+              >
+                {subscribed ? <Bell className="w-5 h-5 text-sky-600" /> : <BellOff className="w-5 h-5" />}
+                {metrics?.critical ? (
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-orange-500" />
+                ) : null}
+              </button>
+            )}
+            <div
+              className="w-8 h-8 rounded-full bg-sky-100 flex items-center justify-center text-sky-600 font-semibold text-sm"
+              title={agentName}
+            >
+              {agentName?.charAt(0).toUpperCase() ?? "A"}
             </div>
           </div>
         </header>

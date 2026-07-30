@@ -29,7 +29,7 @@
 - [x] Création de nouveaux tickets
 
 ## Fonctionnalité IA
-- [x] Analyse du contenu du ticket via LLM (invokeLLM)
+- [x] Analyse du contenu du ticket via LLM (Google Gemini, gratuit)
 - [x] Génération de 3 suggestions de réponses contextuelles
 - [x] Score de confiance par suggestion (%)
 - [x] Catégorie et temps de résolution estimé
@@ -55,9 +55,8 @@
 - [x] Tests Vitest pour tickets router (list, metrics)
 - [x] Tests Vitest pour knowledge router (list, search)
 - [x] Tests Vitest pour AI router (generateSuggestions, recordFeedback, getSuggestions)
-- [x] Tests Vitest pour auth router (me)
 - [x] Test de connexion MongoDB Atlas
-- [x] 10/10 tests passent
+- [ ] Tests côté client (aucun existant)
 
 ## Portail Client Public
 - [x] Router tRPC `portal` avec procédures publiques (submit, track, reply, chat)
@@ -96,4 +95,24 @@
 - [x] Pré-remplissage automatique des formulaires si connecté
 - [x] Lien "Connexion / Mon compte" dans le header du portail
 - [x] Indicateur de messages non lus dans le widget de chat (badge rouge sur le bouton flottant)
-- [ ] Notifications push navigateur via Web Push API (service worker + permission) — non implémenté dans cette version
+- [x] Notifications push navigateur via Web Push API (service worker + permission)
+  - Service worker `client/public/sw.js`, hook `usePushNotifications`, bouton Bell dans `Header.tsx`
+  - Router tRPC `push` (publicKey, subscribe, unsubscribe), modèle Mongo `PushSubscription`
+  - Déclenché sur : nouveau ticket (agent + portail), réponse client à un ticket, nouveau message chat client
+  - Nécessite `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` (voir `.env.example`) — sans clés, push simulées (log uniquement)
+
+## Authentification Agent
+- [x] Modèle Mongoose AgentAccount (email, passwordHash, name, role)
+- [x] Router tRPC `agentAuth` (register/login/logout/me) — cookie JWT httpOnly `ts_agent`
+- [x] Nouvelle procédure tRPC `agentProcedure` — gate tickets/knowledge/ai/chat/push derrière une session agent valide
+- [x] Page `/AgentAuth` (login + register) affichée automatiquement si non connecté
+- [x] `TicketStreamLayout` vérifie la session et affiche le nom de l'agent + déconnexion
+- [x] Middleware `cookie-parser` ajouté (nécessaire pour lire les cookies agent/client)
+- [ ] Restreindre l'inscription agent (actuellement ouverte à tous)
+
+## Retrait de l'infrastructure Manus
+- [x] Suppression de l'OAuth Manus + MySQL/Drizzle (code mort, aucune page ne s'y référait réellement)
+- [x] Remplacement de `invokeLLM` (Manus Forge) par un appel direct à l'API Google Gemini (gratuite)
+- [x] Nettoyage vite.config.ts, package.json, main.tsx, index.html (plugins/scripts/deps Manus retirés)
+- [x] Le portail client garde son auth JWT indépendante (`customerAuth.ts`), inchangée
+- [x] Voir `CLAUDE.md` pour le détail des fichiers supprimés

@@ -1,4 +1,4 @@
-import { publicProcedure, router } from "../_core/trpc";
+import { agentProcedure, router } from "../_core/trpc";
 import { invokeLLM } from "../_core/llm";
 import { connectMongo } from "../mongo";
 import { AISuggestion, Ticket } from "../models";
@@ -10,7 +10,7 @@ export const aiRouter = router({
    * Analyse le contenu d'un ticket et génère des suggestions de réponses via LLM.
    * Les suggestions sont persistées dans MongoDB pour le suivi et le feedback.
    */
-  generateSuggestions: publicProcedure
+  generateSuggestions: agentProcedure
     .input(
       z.object({
         ticketId: z.string(),
@@ -130,7 +130,7 @@ La troisième doit proposer une escalade ou solution alternative.`;
     }),
 
   /** Record feedback on a suggestion (helpful / not helpful) */
-  recordFeedback: publicProcedure
+  recordFeedback: agentProcedure
     .input(
       z.object({
         ticketId: z.string(),
@@ -157,7 +157,7 @@ La troisième doit proposer une escalade ou solution alternative.`;
     }),
 
   /** Get cached suggestions for a ticket */
-  getSuggestions: publicProcedure
+  getSuggestions: agentProcedure
     .input(z.object({ ticketId: z.string() }))
     .query(async ({ input }) => {
       await connectMongo();

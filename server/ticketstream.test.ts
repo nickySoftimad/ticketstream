@@ -91,11 +91,11 @@ vi.mock("./_core/llm", () => ({
 
 function createPublicContext(): TrpcContext {
   return {
-    user: null,
     req: { protocol: "https", headers: {} } as TrpcContext["req"],
     res: {
       clearCookie: vi.fn(),
     } as unknown as TrpcContext["res"],
+    agent: { id: "agent-1", email: "agent@example.com", name: "Test Agent", role: "agent" },
   };
 }
 
@@ -166,15 +166,6 @@ describe("ai router", () => {
     const ctx = createPublicContext();
     const caller = appRouter.createCaller(ctx);
     const result = await caller.ai.getSuggestions({ ticketId: "TKT-999" });
-    expect(result).toBeNull();
-  });
-});
-
-describe("auth router", () => {
-  it("me returns null for unauthenticated user", async () => {
-    const ctx = createPublicContext();
-    const caller = appRouter.createCaller(ctx);
-    const result = await caller.auth.me();
     expect(result).toBeNull();
   });
 });

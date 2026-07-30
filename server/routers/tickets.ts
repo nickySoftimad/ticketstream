@@ -1,9 +1,10 @@
-import { publicProcedure, router } from "../_core/trpc";
+import { agentProcedure, router } from "../_core/trpc";
 import { connectMongo } from "../mongo";
 import { Ticket } from "../models";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { sendTicketCreatedEmail, sendAgentReplyEmail } from "../email";
+import { sendPushToRole } from "../push";
 
 const MessageInputSchema = z.object({
   sender: z.enum(["customer", "support", "system"]),
@@ -14,7 +15,7 @@ const MessageInputSchema = z.object({
 
 export const ticketsRouter = router({
   /** List all tickets with optional filters */
-  list: publicProcedure
+  list: agentProcedure
     .input(
       z.object({
         status: z.enum(["open", "pending", "resolved", "closed", "all"]).optional(),
@@ -42,7 +43,7 @@ export const ticketsRouter = router({
     }),
 
   /** Get a single ticket with all messages */
-  getById: publicProcedure
+  getById: agentProcedure
     .input(z.object({ ticketId: z.string() }))
     .query(async ({ input }) => {
       await connectMongo();
@@ -52,7 +53,7 @@ export const ticketsRouter = router({
     }),
 
   /** Create a new ticket */
-  create: publicProcedure
+  create: agentProcedure
     .input(
       z.object({
         subject: z.string().min(1),
@@ -90,15 +91,21 @@ export const ticketsRouter = router({
           customerName: input.customer,
           ticketId,
           subject: input.subject,
-          portalBaseUrl: process.env.VITE_PORTAL_BASE_URL ?? "https://ticketstream.manus.space",
+          portalBaseUrl: process.env.VITE_PORTAL_BASE_URL ?? "http://localhost:3000",
         }).catch(console.error);
       }
+
+      sendPushToRole("agent", {
+        title: `Nouveau ticket ${ticketId}`,
+        body: `${input.customer} — ${input.subject}`,
+        url: `/tickets/${ticketId}`,
+      }).catch(console.error);
 
       return ticket;
     }),
 
   /** Add a message to an existing ticket */
-  addMessage: publicProcedure
+  addMessage: agentProcedure
     .input(
       z.object({
         ticketId: z.string(),
@@ -128,7 +135,15 @@ export const ticketsRouter = router({
           subject: (ticket as any).subject,
           replyText: input.message.text,
           agentName: input.message.senderName ?? "L'équipe support",
-          portalBaseUrl: process.env.VITE_PORTAL_BASE_URL ?? "https://ticketstream.manus.space",
+          portalBaseUrl: process.env.VITE_PORTAL_BASE_URL ?? "http://localhost:3000",
+        }).catch(console.error);
+      }
+
+      if (input.message.sender === "customer") {
+        sendPushToRole("agent", {
+          title: `Nouvelle réponse — ${input.ticketId}`,
+          body: `${input.message.senderName ?? "Client"} : ${input.message.text.slice(0, 100)}`,
+          url: `/tickets/${input.ticketId}`,
         }).catch(console.error);
       }
 
@@ -136,7 +151,7 @@ export const ticketsRouter = router({
     }),
 
   /** Update ticket status or priority */
-  update: publicProcedure
+  update: agentProcedure
     .input(
       z.object({
         ticketId: z.string(),
@@ -162,7 +177,7 @@ export const ticketsRouter = router({
     }),
 
   /** Dashboard metrics */
-  metrics: publicProcedure.query(async () => {
+  metrics: agentProcedure.query(async () => {
     await connectMongo();
     const [open, pending, resolved, critical, total] = await Promise.all([
       Ticket.countDocuments({ status: "open" }),
@@ -175,7 +190,7 @@ export const ticketsRouter = router({
   }),
 
   /** Seed demo data if collection is empty */
-  seed: publicProcedure.mutation(async () => {
+  seed: agentProcedure.mutation(async () => {
     await connectMongo();
     const count = await Ticket.countDocuments();
     if (count > 0) return { seeded: false, message: "Données déjà présentes" };

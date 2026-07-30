@@ -1,16 +1,16 @@
 import "dotenv/config";
 import express from "express";
+import cookieParser from "cookie-parser";
 import { createServer } from "http";
 import { Server as SocketIOServer } from "socket.io";
 import net from "net";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
-import { registerOAuthRoutes } from "./oauth";
-import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { connectMongo } from "../mongo";
 import { ChatSession } from "../models";
+import { sendPushToRole } from "../push";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -98,6 +98,11 @@ async function startServer() {
             message: msg,
             unreadCount: current + 1,
           });
+          sendPushToRole("agent", {
+            title: `Nouveau message — ${data.sessionId}`,
+            body: `${msg.senderName} : ${msg.text.slice(0, 100)}`,
+            url: "/chat",
+          }).catch(console.error);
         }
 
         // Broadcast message to everyone in the session room
@@ -135,8 +140,7 @@ async function startServer() {
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
-  registerStorageProxy(app);
-  registerOAuthRoutes(app);
+  app.use(cookieParser());
 
   // tRPC API
   app.use(

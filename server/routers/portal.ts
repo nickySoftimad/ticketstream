@@ -5,6 +5,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { nanoid } from "nanoid";
 import { sendTicketCreatedEmail, sendAgentReplyEmail } from "../email";
+import { sendPushToRole } from "../push";
 
 /**
  * Portal router — public procedures for the customer-facing portal.
@@ -56,15 +57,19 @@ export const portalRouter = router({
       });
 
       // Send confirmation email to customer (non-blocking)
-      const baseUrl = process.env.VITE_FRONTEND_FORGE_API_URL
-        ? "https://" + (process.env.VITE_APP_ID ?? "ticketstream") + ".manus.space"
-        : "http://localhost:3000";
+      const baseUrl = process.env.VITE_PORTAL_BASE_URL ?? "http://localhost:3000";
       sendTicketCreatedEmail({
         to: input.email,
         customerName: input.name,
         ticketId: ticket.ticketId,
         subject: ticket.subject,
         portalBaseUrl: baseUrl,
+      }).catch(console.error);
+
+      sendPushToRole("agent", {
+        title: `Nouveau ticket ${ticket.ticketId}`,
+        body: `${input.name} — ${input.subject}`,
+        url: `/tickets/${ticket.ticketId}`,
       }).catch(console.error);
 
       return {
@@ -151,8 +156,11 @@ export const portalRouter = router({
           message: "Ticket introuvable ou accès non autorisé",
         });
 
-      // Notify agents via email that customer replied (log only — agents use dashboard)
-      console.log(`[Portal] Customer replied to ${input.ticketId}`);
+      sendPushToRole("agent", {
+        title: `Nouvelle réponse — ${input.ticketId}`,
+        body: `${input.senderName} : ${input.text.slice(0, 100)}`,
+        url: `/tickets/${input.ticketId}`,
+      }).catch(console.error);
 
       return { success: true };
     }),
