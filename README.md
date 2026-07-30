@@ -260,11 +260,15 @@ Le panneau de suggestions IA est accessible dans la vue détaillée d'un ticket 
 
 > **Note :** Toutes les procédures marquées **(agent)** requièrent une session agent valide (cookie `ts_agent`) — voir `agentAuth` ci-dessous.
 
-### AgentAuth (agent)
-- `agentAuth.register` — Créer un compte agent (inscription libre actuellement)
-- `agentAuth.login` — Connexion + cookie JWT
-- `agentAuth.logout` — Déconnexion
-- `agentAuth.me` — Profil de l'agent connecté
+### AgentAuth
+- `agentAuth.login` — Connexion + cookie JWT (public)
+- `agentAuth.logout` — Déconnexion (public)
+- `agentAuth.me` — Profil de l'agent connecté (public)
+- `agentAuth.register` — Créer un compte agent (**admin uniquement**)
+- `agentAuth.list` — Lister les comptes agents (**admin uniquement**)
+- `agentAuth.remove` — Supprimer un compte agent (**admin uniquement**)
+
+> Le premier compte (admin) est créé automatiquement au démarrage du serveur depuis `AGENT_ADMIN_EMAIL`/`AGENT_ADMIN_PASSWORD` (voir `server/seedAdmin.ts`). Un admin peut ensuite gérer l'équipe depuis `/settings/team`.
 
 ### Tickets (agent)
 - `tickets.list` — Liste avec filtres (statut, priorité, recherche)

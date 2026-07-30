@@ -134,6 +134,7 @@ function TicketStreamLayoutContent({
         {/* Footer */}
         <div className="border-t border-slate-100 p-2 space-y-1">
           <button
+            onClick={() => setLocation("/settings/team")}
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-500 hover:bg-slate-50 hover:text-slate-700 transition-colors"
             title={collapsed ? "Paramètres" : undefined}
           >

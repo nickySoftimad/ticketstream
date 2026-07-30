@@ -8,6 +8,7 @@ import DashboardPage from "./pages/DashboardPage";
 import TicketsPage from "./pages/TicketsPage";
 import ChatPage from "./pages/ChatPage";
 import KnowledgePage from "./pages/KnowledgePage";
+import TeamSettingsPage from "./pages/TeamSettingsPage";
 import PortalHome from "./pages/portal/PortalHome";
 import PortalNewTicket from "./pages/portal/PortalNewTicket";
 import PortalMyTickets from "./pages/portal/PortalMyTickets";
@@ -34,6 +35,7 @@ function Router() {
       <Route path="/tickets/:ticketId" component={TicketsPage} />
       <Route path="/chat" component={ChatPage} />
       <Route path="/knowledge" component={KnowledgePage} />
+      <Route path="/settings/team" component={TeamSettingsPage} />
 
       {/* ── Customer portal ── */}
       <Route path="/support" component={PortalHome} />

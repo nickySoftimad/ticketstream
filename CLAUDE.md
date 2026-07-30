@@ -20,7 +20,7 @@ Application 100% standalone — **aucune dépendance à une plateforme tierce** 
 
 - `server/routers.ts` combine `systemRouter` (health check) + les routers métier (`tickets`, `knowledge`, `ai`, `chat`, `portal`, `customerAuth`, `agentAuth`, `push`) en un seul `appRouter` monté sur `/api/trpc`.
 - Pattern tRPC : `publicProcedure` (aucune auth, utilisé par `portal`/`customerAuth`) vs `agentProcedure` (requiert un cookie de session agent valide, sinon `UNAUTHORIZED` — utilisé par `tickets`, `knowledge`, `ai`, `chat`, `push`).
-- Auth agent : cookie JWT httpOnly `ts_agent` (voir `server/routers/agentAuth.ts`), inscription libre actuellement (`agentAuth.register` public — à restreindre avant une mise en prod réelle : invitation, whitelist de domaine email, etc.).
+- Auth agent : cookie JWT httpOnly `ts_agent` (voir `server/routers/agentAuth.ts`). Pas d'inscription publique — le premier compte (admin) est créé au démarrage du serveur via `server/seedAdmin.ts` depuis `AGENT_ADMIN_EMAIL`/`AGENT_ADMIN_PASSWORD`. Ensuite seul un admin peut créer/lister/supprimer des agents (`agentAuth.register`/`list`/`remove` sont `adminProcedure`), depuis la page `/settings/team`.
 - Auth client portail : cookie JWT httpOnly `ts_customer` (voir `server/routers/customerAuth.ts`), totalement indépendante de l'auth agent.
 - Le chat temps réel **ne passe pas par tRPC** : namespace Socket.io séparé (`/api/socket.io`), persistance directe dans MongoDB (`ChatSession`).
 - Modèles Mongo dans `server/models.ts` : `Ticket`, `KnowledgeArticle`, `AISuggestion`, `ChatSession`, `CustomerAccount`, `PushSubscription`.
@@ -62,5 +62,5 @@ Fichiers/dépendances supprimés : `server/_core/oauth.ts`, `sdk.ts`, `dataApi.t
 ## Prochaines pistes
 
 - Tests côté client (aucun existant actuellement).
-- Restreindre l'inscription agent (`agentAuth.register`) — actuellement ouverte à tous pour faciliter le démarrage.
 - Assigner les tickets à un agent précis (`assignedTo` existe dans le modèle mais n'est pas relié à l'agent connecté).
+- Rate limiting sur `agentAuth.login`/`customerAuth.login` (pas de protection brute-force actuellement).

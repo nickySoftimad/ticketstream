@@ -108,7 +108,10 @@
 - [x] Page `/AgentAuth` (login + register) affichée automatiquement si non connecté
 - [x] `TicketStreamLayout` vérifie la session et affiche le nom de l'agent + déconnexion
 - [x] Middleware `cookie-parser` ajouté (nécessaire pour lire les cookies agent/client)
-- [ ] Restreindre l'inscription agent (actuellement ouverte à tous)
+- [x] Seed automatique du compte admin au démarrage (`AGENT_ADMIN_EMAIL`/`AGENT_ADMIN_PASSWORD`)
+- [x] Inscription agent fermée au public — réservée aux admins (`agentAuth.register` = adminProcedure)
+- [x] Page `/settings/team` — l'admin crée/liste/supprime des comptes agents
+- [ ] Rate limiting sur les endpoints de login (pas de protection brute-force actuellement)
 
 ## Retrait de l'infrastructure Manus
 - [x] Suppression de l'OAuth Manus + MySQL/Drizzle (code mort, aucune page ne s'y référait réellement)

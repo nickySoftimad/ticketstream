@@ -1,4 +1,4 @@
-import { publicProcedure, router } from "../_core/trpc";
+import { adminProcedure, agentProcedure, publicProcedure, router } from "../_core/trpc";
 import { connectMongo } from "../mongo";
 import { AgentAccount } from "../models";
 import { z } from "zod";
@@ -33,16 +33,17 @@ export function verifyAgentToken(token: string | undefined): AgentSession | null
 }
 
 export const agentAuthRouter = router({
-  /** Register a new agent account */
-  register: publicProcedure
+  /** Create a new agent account — admin only. Use the seed script to create the first admin. */
+  register: adminProcedure
     .input(
       z.object({
         name: z.string().min(2),
         email: z.string().email(),
         password: z.string().min(6),
+        role: z.enum(["agent", "admin"]).default("agent"),
       })
     )
-    .mutation(async ({ input, ctx }) => {
+    .mutation(async ({ input }) => {
       await connectMongo();
 
       const existing = await AgentAccount.findOne({ email: input.email.toLowerCase() });
@@ -58,17 +59,8 @@ export const agentAuthRouter = router({
         email: input.email.toLowerCase(),
         name: input.name,
         passwordHash,
-        lastLoginAt: new Date(),
+        role: input.role,
       });
-
-      const token = signToken({
-        id: account._id.toString(),
-        email: account.email,
-        name: account.name,
-        role: account.role,
-      });
-
-      ctx.res.cookie(AGENT_COOKIE_NAME, token, cookieOptions);
 
       return { id: account._id.toString(), email: account.email, name: account.name, role: account.role };
     }),
@@ -119,4 +111,28 @@ export const agentAuthRouter = router({
     const token = ctx.req.cookies?.[AGENT_COOKIE_NAME];
     return verifyAgentToken(token);
   }),
+
+  /** List all agent accounts — admin only. */
+  list: adminProcedure.query(async () => {
+    await connectMongo();
+    return AgentAccount.find()
+      .select("-passwordHash")
+      .sort({ createdAt: 1 })
+      .lean();
+  }),
+
+  /** Remove an agent account — admin only. */
+  remove: adminProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ input, ctx }) => {
+      if (input.id === ctx.agent.id) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Vous ne pouvez pas supprimer votre propre compte.",
+        });
+      }
+      await connectMongo();
+      await AgentAccount.findByIdAndDelete(input.id);
+      return { success: true };
+    }),
 });

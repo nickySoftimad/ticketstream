@@ -16,3 +16,14 @@ export const agentProcedure = t.procedure.use(({ ctx, next }) => {
   }
   return next({ ctx: { ...ctx, agent: ctx.agent } });
 });
+
+/** Requires a logged-in agent with the "admin" role. */
+export const adminProcedure = t.procedure.use(({ ctx, next }) => {
+  if (!ctx.agent) {
+    throw new TRPCError({ code: "UNAUTHORIZED", message: "Connexion agent requise." });
+  }
+  if (ctx.agent.role !== "admin") {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Réservé aux administrateurs." });
+  }
+  return next({ ctx: { ...ctx, agent: ctx.agent } });
+});

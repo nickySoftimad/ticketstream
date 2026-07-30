@@ -11,6 +11,7 @@ import { serveStatic, setupVite } from "./vite";
 import { connectMongo } from "../mongo";
 import { ChatSession } from "../models";
 import { sendPushToRole } from "../push";
+import { seedAdminAccount } from "../seedAdmin";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -39,6 +40,8 @@ export function getUnreadCounts(): Record<string, number> {
 }
 
 async function startServer() {
+  await seedAdminAccount();
+
   const app = express();
   const server = createServer(app);
 
