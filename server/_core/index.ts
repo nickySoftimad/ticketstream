@@ -7,6 +7,7 @@ import net from "net";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
+import { loginRateLimiter } from "./rateLimit";
 import { serveStatic, setupVite } from "./vite";
 import { connectMongo } from "../mongo";
 import { ChatSession } from "../models";
@@ -43,6 +44,11 @@ async function startServer() {
   await seedAdminAccount();
 
   const app = express();
+  // Behind a reverse proxy (Railway, Render, etc.) in production, trust the
+  // first hop's X-Forwarded-For so rate limiting sees the real client IP.
+  if (process.env.NODE_ENV === "production") {
+    app.set("trust proxy", 1);
+  }
   const server = createServer(app);
 
   // ── Socket.io setup ────────────────────────────────────────────────────────
@@ -148,6 +154,7 @@ async function startServer() {
   // tRPC API
   app.use(
     "/api/trpc",
+    loginRateLimiter,
     createExpressMiddleware({
       router: appRouter,
       createContext,

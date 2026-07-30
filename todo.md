@@ -111,7 +111,7 @@
 - [x] Seed automatique du compte admin au démarrage (`AGENT_ADMIN_EMAIL`/`AGENT_ADMIN_PASSWORD`)
 - [x] Inscription agent fermée au public — réservée aux admins (`agentAuth.register` = adminProcedure)
 - [x] Page `/settings/team` — l'admin crée/liste/supprime des comptes agents
-- [ ] Rate limiting sur les endpoints de login (pas de protection brute-force actuellement)
+- [x] Rate limiting sur `agentAuth.login`/`customerAuth.login` (10 tentatives / 15 min par IP, `express-rate-limit`)
 
 ## Retrait de l'infrastructure Manus
 - [x] Suppression de l'OAuth Manus + MySQL/Drizzle (code mort, aucune page ne s'y référait réellement)

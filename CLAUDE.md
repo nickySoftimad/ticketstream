@@ -59,8 +59,12 @@ Ce projet a été initialement généré sur la plateforme Manus, avec une couch
 
 Fichiers/dépendances supprimés : `server/_core/oauth.ts`, `sdk.ts`, `dataApi.ts`, `heartbeat.ts`, `storageProxy.ts`, `notification.ts`, `map.ts`, `imageGeneration.ts`, `voiceTranscription.ts`, `server/db.ts`, `server/storage.ts`, tout le dossier `drizzle/`, `vite-plugin-manus-runtime`, `drizzle-orm`/`drizzle-kit`/`mysql2`, `axios`, `jose`, `@aws-sdk/*`.
 
+## Sécurité
+
+- Rate limiting (`server/_core/rateLimit.ts`) : 10 tentatives / 15 min par IP sur `agentAuth.login` et `customerAuth.login`, appliqué via un middleware Express avant tRPC (tRPC batch les appels dans une seule requête, donc le matching se fait sur le chemin de l'URL — voir `pathIncludesProcedure`).
+- En production, `app.set("trust proxy", 1)` est activé pour que le rate limiter voie la vraie IP client derrière un reverse proxy (Railway/Render/etc.).
+
 ## Prochaines pistes
 
 - Tests côté client (aucun existant actuellement).
 - Assigner les tickets à un agent précis (`assignedTo` existe dans le modèle mais n'est pas relié à l'agent connecté).
-- Rate limiting sur `agentAuth.login`/`customerAuth.login` (pas de protection brute-force actuellement).
